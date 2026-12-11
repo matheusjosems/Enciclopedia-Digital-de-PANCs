@@ -9,5 +9,7 @@ python-multipart
 httpx
 pillow
 numpy
+onnxruntime
+onnx
 pytest
 pytest-asyncio

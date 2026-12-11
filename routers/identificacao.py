@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from database import get_db
@@ -10,8 +11,25 @@ from services.ia_service import (
     avaliar_confianca,
     AVISO_SEGURANCA_OBRIGATORIO,
 )
+from services.ia_onnx_service import identificar_planta_onnx
 
 router = APIRouter(tags=["Identificação por IA"])
+
+
+def _executar_inferencia(caminho_imagem, db: Session, nome_original_arquivo: str):
+    """Seleciona o motor de IA conforme a variável de ambiente IA_ENGINE."""
+    motor = os.getenv("IA_ENGINE", "heuristic").strip().lower()
+    if motor in {"resnet50_onnx", "onnx", "resnet50"}:
+        return identificar_planta_onnx(
+            caminho_imagem=caminho_imagem,
+            db=db,
+            nome_original_arquivo=nome_original_arquivo,
+        )
+    return identificar_planta_ia(
+        caminho_imagem=caminho_imagem,
+        db=db,
+        nome_original_arquivo=nome_original_arquivo,
+    )
 
 
 @router.post(
@@ -34,7 +52,7 @@ def identificar_planta(
 
     try:
         # 2. Executa a inferência pela IA (RF05, RNF01)
-        planta, confianca, outras_alternativas = identificar_planta_ia(
+        planta, confianca, outras_alternativas = _executar_inferencia(
             caminho_imagem=caminho_imagem,
             db=db,
             nome_original_arquivo=foto.filename or ""
